@@ -2346,7 +2346,12 @@ function Sidebar({
   return (
     <aside className="w-60 h-full bg-sidebar text-sidebar-foreground flex flex-col overflow-hidden">
       <div className="p-4 border-b border-sidebar-border flex items-center justify-between">
-        <div className="flex items-center gap-2.5">
+        <button
+          type="button"
+          onClick={() => setView("dashboard")}
+          className="flex items-center gap-2.5 text-left"
+          aria-label="Go to dashboard"
+        >
           <AppLogo size="sm" />
           <div>
             <p className="font-bold text-sm text-sidebar-foreground leading-none">
@@ -2356,7 +2361,7 @@ function Sidebar({
               QS Companion
             </p>
           </div>
-        </div>
+        </button>
         <button
           type="button"
           onClick={onClose}
@@ -4850,12 +4855,15 @@ function FocusTimer() {
 
 function ExamTimer() {
   const [marks, setMarks] = useState("");
+  const [minutesPerMark, setMinutesPerMark] = useState("1.5");
   const [remainingSeconds, setRemainingSeconds] = useState<number | null>(null);
   const [running, setRunning] = useState(false);
   const [alarmDismissed, setAlarmDismissed] = useState(false);
   const markValue = Number(marks);
+  const paceValue = Number(minutesPerMark);
   const durationSeconds = Number.isFinite(markValue) && markValue > 0
-    ? Math.round(markValue * 90)
+    && Number.isFinite(paceValue) && paceValue > 0
+    ? Math.round(markValue * paceValue * 60)
     : 0;
   const seconds = remainingSeconds ?? durationSeconds;
 
@@ -4907,10 +4915,27 @@ function ExamTimer() {
             className="mt-2 w-full rounded-lg border border-border bg-input-background px-3 py-2.5 text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
           />
         </label>
+        <label className="block text-sm font-semibold" htmlFor="exam-timer-minutes-per-mark">
+          Minutes allocated per mark
+          <input
+            id="exam-timer-minutes-per-mark"
+            type="number"
+            min="0.1"
+            step="any"
+            value={minutesPerMark}
+            onChange={(event) => {
+              setMinutesPerMark(event.target.value);
+              setRemainingSeconds(null);
+              setRunning(false);
+              setAlarmDismissed(false);
+            }}
+            className="mt-2 w-full rounded-lg border border-border bg-input-background px-3 py-2.5 text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+          />
+        </label>
         <p className="text-sm text-muted-foreground" aria-live="polite">
           {durationSeconds > 0
-            ? `${markValue} marks × 1.5 = ${(durationSeconds / 60).toLocaleString(undefined, { maximumFractionDigits: 2 })} minutes`
-            : "Enter a mark value to calculate your time."}
+            ? `${markValue} marks × ${paceValue.toLocaleString(undefined, { maximumFractionDigits: 2 })} minutes per mark = ${(durationSeconds / 60).toLocaleString(undefined, { maximumFractionDigits: 2 })} minutes`
+            : "Enter a mark value and a positive minutes-per-mark value to calculate your time."}
         </p>
         <div className="rounded-xl bg-primary/5 py-7 text-center">
           <p className="font-mono text-5xl font-bold tabular-nums text-primary" aria-live="polite">
@@ -5788,7 +5813,8 @@ function getRandomPieces(count: number): BlockPiece[] {
   return result;
 }
 
-function BreakGame() {
+function BreakGame({ fontScale }: { fontScale: number }) {
+  const accessibilityScale = fontScale / 100;
   const emptyBoard = () =>
     Array(BOARD_SIZE)
       .fill(null)
@@ -5989,7 +6015,7 @@ function BreakGame() {
       : false;
 
   return (
-    <div className="h-full min-h-0 flex flex-col p-4 space-y-3">
+    <div className="min-h-full flex flex-col p-4 space-y-3">
       <div>
         <h1 className="text-xl font-bold">Break</h1>
         <p className="text-muted-foreground text-xs mt-1">
@@ -6044,13 +6070,14 @@ function BreakGame() {
         </div>
       )}
 
-      <div className="flex-1 min-h-0 flex flex-col lg:flex-row gap-4 items-center lg:items-start justify-center">
-        <div className="shrink-0">
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
+        <div className="flex w-full min-w-0 justify-center lg:flex-[13]">
           <div
             className="grid gap-0.5 bg-muted p-1.5 rounded-2xl"
             style={{
               gridTemplateColumns: `repeat(${BOARD_SIZE}, minmax(0, 1fr))`,
-              width: "min(68vh, 620px, calc(100vw - 2rem))",
+              width: `min(calc(68vh * ${accessibilityScale}), calc(620px * ${accessibilityScale}), calc(100vw - 2rem))`,
+              maxWidth: "100%",
               minWidth: "min(240px, 100%)",
             }}
           >
@@ -6107,14 +6134,9 @@ function BreakGame() {
               }),
             )}
           </div>
-          {selected !== null && (
-            <p className="text-xs text-muted-foreground text-center mt-2">
-              Drag the piece onto a valid cell on the grid
-            </p>
-          )}
         </div>
 
-        <div className="flex-1 space-y-3">
+        <div className="w-full min-w-0 space-y-3 lg:flex-[7]">
           <p className="text-sm font-semibold text-muted-foreground">
             Choose a piece:
           </p>
@@ -6167,7 +6189,7 @@ function BreakGame() {
                     touchDragging.current = false;
                   }}
                   className={`p-2 rounded-xl border-2 transition-colors flex flex-col items-center justify-center gap-1 ${isUsed ? "opacity-30 cursor-not-allowed border-border" : isSelected ? "border-primary bg-primary/10" : "border-border hover:border-primary/50 hover:bg-muted cursor-grab active:cursor-grabbing"}`}
-                  style={{ minHeight: 76, aspectRatio: "1 / 1", touchAction: "none" }}
+                  style={{ minHeight: 76 * accessibilityScale, aspectRatio: "1 / 1", touchAction: "none" }}
                 >
                   <div
                     className="grid gap-0.5"
@@ -6179,8 +6201,10 @@ function BreakGame() {
                       row.map((cell, c) => (
                         <div
                           key={`${r}-${c}`}
-                          className="w-3.5 h-3.5 rounded-sm"
+                          className="rounded-sm"
                           style={{
+                            width: `${14 * accessibilityScale}px`,
+                            height: `${14 * accessibilityScale}px`,
                             backgroundColor: cell
                               ? piece.color
                               : "transparent",
@@ -7805,7 +7829,12 @@ export default function App() {
             <Menu className="w-5 h-5" />
           </button>
 
-          <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => navigateTo("dashboard")}
+            className="flex items-center gap-2 text-left"
+            aria-label="Go to dashboard"
+          >
             <AppLogo size="sm" />
             <div className="hidden sm:block">
               <p className="text-sm font-bold leading-none">
@@ -7815,7 +7844,7 @@ export default function App() {
                 Scottish QS Study Companion
               </p>
             </div>
-          </div>
+          </button>
 
           <div className="flex-1" />
 
@@ -7945,7 +7974,7 @@ export default function App() {
                 />
               )}
               {view === "wellbeing" && <Wellbeing />}
-              {view === "break" && <BreakGame />}
+              {view === "break" && <BreakGame fontScale={accessibility.fontScale} />}
               {view === "notes" && (
                 <NotesPanel
                   notes={notes}
